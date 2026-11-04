@@ -3279,3 +3279,34 @@ select#qualificationInput option {
   }
 
 }
+
+/* Verificación de correo OTP */
+.email-verification .email-otp-note {
+  margin-top: 10px;
+  color: #66788d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.email-verification #emailOtpCode {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  letter-spacing: 0.35em;
+  font-size: 25px;
+  font-weight: 700;
+}
+.email-otp-resend {
+  display: inline-flex;
+  margin-top: 12px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #174779;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.email-otp-resend:disabled {
+  opacity: .6;
+  cursor: wait;
+}

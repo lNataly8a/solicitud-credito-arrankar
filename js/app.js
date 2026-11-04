@@ -125,6 +125,8 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   let participantEmail = "";
+  let emailVerifiedFor = "";
+  let emailOtpBusy = false;
 
   let qualificationResult = null;
 
@@ -1098,6 +1100,134 @@ politica_privacidad_fecha:
   }
 
   const SUPABASE_FUNCTION_URL = "https://abvexwzywrjjywhtzzik.functions.supabase.co/procesar-solicitud";
+  const EMAIL_OTP_SEND_URL = `${SUPABASE_URL}/functions/v1/enviar-codigo-correo`;
+  const EMAIL_OTP_VERIFY_URL = `${SUPABASE_URL}/functions/v1/verificar-codigo-correo`;
+
+  async function callEmailOtpFunction(url, payload) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(result.error || "No fue posible completar la verificación.");
+      error.status = response.status;
+      error.code = result.code;
+      throw error;
+    }
+    return result;
+  }
+
+  async function sendApplicantEmailCode() {
+    const email = String(applicantData.correo || "").trim().toLowerCase();
+    if (!email) {
+      showValidation("Ingresa un correo electrónico válido.");
+      return false;
+    }
+
+    emailOtpBusy = true;
+    try {
+      const result = await callEmailOtpFunction(EMAIL_OTP_SEND_URL, {
+        participant_id: participantId,
+        email
+      });
+
+      if (result.verified) {
+        emailVerifiedFor = email;
+        await finishQualification();
+        return true;
+      }
+
+      renderEmailVerification(email);
+      return true;
+    } catch (error) {
+      console.error("Error enviando código de verificación:", error);
+      alert(error.message || "No fue posible enviar el código. Intenta nuevamente.");
+      return false;
+    } finally {
+      emailOtpBusy = false;
+    }
+  }
+
+  function renderEmailVerification(email) {
+    flow = "email-verification";
+    setInfoVisibility(false);
+    updateProgress(4);
+    const safeEmail = String(email).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    screen.innerHTML = `
+      <div class="question email-verification">
+        ${renderFlowSummary()}
+        <span class="eyebrow">VERIFICACIÓN DE CORREO</span>
+        <h2>Confirma tu correo electrónico</h2>
+        <p>Enviamos un código de 6 dígitos a <strong>${safeEmail}</strong>. Ingrésalo aquí para continuar con tu solicitud.</p>
+        <div class="field">
+          <label for="emailOtpCode">Código de verificación</label>
+          <input id="emailOtpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Código de verificación" />
+        </div>
+        <p class="email-otp-note">El código vence en 10 minutos. Si no lo ves, revisa también la carpeta de correo no deseado.</p>
+        <button type="button" class="email-otp-resend" id="resendEmailOtp">Enviar otro código</button>
+      </div>
+    `;
+
+    const codeInput = document.getElementById("emailOtpCode");
+    codeInput?.addEventListener("input", () => {
+      codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 6);
+    });
+    document.getElementById("resendEmailOtp")?.addEventListener("click", async () => {
+      const button = document.getElementById("resendEmailOtp");
+      if (!button || emailOtpBusy) return;
+      button.disabled = true;
+      button.textContent = "Enviando...";
+      try {
+        await callEmailOtpFunction(EMAIL_OTP_SEND_URL, { participant_id: participantId, email });
+        button.textContent = "Código enviado";
+      } catch (error) {
+        button.textContent = "Enviar otro código";
+        alert(error.message || "No fue posible reenviar el código.");
+      } finally {
+        button.disabled = false;
+      }
+    });
+    updateButtons();
+  }
+
+  async function verifyApplicantEmailCode() {
+    const code = document.getElementById("emailOtpCode")?.value.trim() || "";
+    if (!/^\d{6}$/.test(code)) {
+      showValidation("Ingresa el código de 6 dígitos que recibiste por correo.");
+      document.getElementById("emailOtpCode")?.focus();
+      return;
+    }
+
+    emailOtpBusy = true;
+    nextBtn.disabled = true;
+    nextBtn.textContent = "Verificando...";
+    try {
+      const email = String(applicantData.correo || "").trim().toLowerCase();
+      await callEmailOtpFunction(EMAIL_OTP_VERIFY_URL, {
+        participant_id: participantId,
+        email,
+        code
+      });
+      emailVerifiedFor = email;
+      await finishQualification();
+    } catch (error) {
+      console.error("Error verificando correo:", error);
+      showValidation(error.message || "El código no es válido o ya venció.");
+    } finally {
+      emailOtpBusy = false;
+      nextBtn.disabled = false;
+      updateButtons();
+    }
+  }
+
   async function createZapSignDocument() {
   try {
     const response = await fetch(SUPABASE_FUNCTION_URL, {
@@ -1633,6 +1763,11 @@ function updateButtons() {
 
     }
 
+
+    if (flow === "email-verification") {
+      nextBtn.textContent = "Verificar y continuar →";
+      return;
+    }
 
     /* ---------------------------------------------------
        PRECALIFICACIÓN
@@ -5982,7 +6117,18 @@ privacyAcceptedAt = new Date().toISOString();
         return;
       }
 
-      await finishQualification();
+      const currentEmail = String(applicantData.correo || "").trim().toLowerCase();
+      if (emailVerifiedFor === currentEmail) {
+        await finishQualification();
+        return;
+      }
+
+      await sendApplicantEmailCode();
+      return;
+    }
+
+    if (flow === "email-verification") {
+      await verifyApplicantEmailCode();
       return;
     }
 
@@ -6193,6 +6339,15 @@ if (flow === "codeudor") {
 
 
     /* ---------------------------------------------------
+       VERIFICACIÓN DE CORREO
+    --------------------------------------------------- */
+
+    if (flow === "email-verification") {
+      renderApplicantData();
+      return;
+    }
+
+    /* ---------------------------------------------------
        DATOS COMPLETOS DEL SOLICITANTE
     --------------------------------------------------- */
 
@@ -6320,6 +6475,8 @@ if (
 
     participantEmail =
       "";
+    emailVerifiedFor = "";
+    emailOtpBusy = false;
 
 
     qualificationResult =
