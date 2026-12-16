@@ -31,7 +31,7 @@ const QUESTIONS = [
 
       {
         value: "none",
-        label: "No tengo reportes / es mi primer crédito"
+        label: "No tengo reportes negativos actualmente"
       }
     ]
   },

@@ -1260,6 +1260,61 @@ p {
 }
 
 
+
+
+/* =========================================================
+   AVISO Y CONFIRMACIÓN DE CONVIVENCIA DEL CODEUDOR
+========================================================= */
+
+.codeudor-family-notice {
+  width: 100%;
+  margin-top: 22px;
+  padding: 16px 18px;
+  border: 1px solid #dce8ef;
+  border-radius: 10px;
+  background: #f6f9fc;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.codeudor-family-notice strong {
+  display: inline;
+  color: var(--blue);
+}
+
+.field.codeudor-household-confirmation {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #dbe6ef;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.field.codeudor-household-confirmation label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.field.codeudor-household-confirmation input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  accent-color: var(--cyan);
+}
+
 /* =========================================================
    RESULTADOS FINALES
 ========================================================= */

@@ -158,7 +158,8 @@ document.addEventListener("DOMContentLoaded", () => {
     phone: "",
     email: "",
     employment: "",
-    relationship: ""
+    relationship: "",
+    sameHousehold: false
   };
 
 
@@ -514,7 +515,7 @@ politica_privacidad_fecha:
         ({
           current_arrears: "Reporte negativo activo",
           paid_report: "Reporte pagado / paz y salvo",
-          none: "Sin reportes / primer crédito"
+          none: "No tengo reportes negativos actualmente"
         }[answers.credit_history] || answers.credit_history || ""),
 
       result:
@@ -2083,7 +2084,7 @@ function updateButtons() {
       const historyLabels = {
         current_arrears: "Reporte negativo activo",
         paid_report: "Reporte pagado / paz y salvo",
-        none: "Sin reportes / primer crédito"
+        none: "No tengo reportes negativos actualmente"
       };
 
       items.push({
@@ -4584,7 +4585,12 @@ else if (
     "declaraRenta",
     "operacionesMonedaExtranjera",
     "poseeBienRaiz",
-    "poseeVehiculo"
+    "poseeVehiculo",
+    "referenciaPersonal",
+    "telefonoReferenciaPersonal",
+    "referenciaComercial",
+    "nitReferenciaComercial",
+    "telefonoReferenciaComercial"
   ]);
 
   function isApplicantFieldRequired(id) {
@@ -4613,7 +4619,7 @@ else if (
       return `
         <div class="field">
           <label for="applicant_${id}">${label}${requiredMark}</label>
-          <select id="applicant_${id}" autocomplete="off">
+          <select id="applicant_${id}" autocomplete="off" ${required ? "required" : ""}>
             <option value="">Selecciona una opción</option>
             ${options.map(([optionValue, optionLabel]) => `
               <option value="${String(optionValue).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")}" ${String(value) === String(optionValue) ? "selected" : ""}>
@@ -4635,7 +4641,7 @@ else if (
           <label for="applicant_${id}">${label}${requiredMark}</label>
           <div class="currency-input">
             <span class="currency-symbol">$</span>
-            <input id="applicant_${id}" type="text" inputmode="numeric" autocomplete="off" value="${formatted}">
+            <input id="applicant_${id}" type="text" inputmode="numeric" autocomplete="off" value="${formatted}" ${required ? "required" : ""}>
           </div>
         </div>
       `;
@@ -4644,7 +4650,7 @@ else if (
     return `
       <div class="field">
         <label for="applicant_${id}">${label}${requiredMark}</label>
-        <input id="applicant_${id}" type="${type}" autocomplete="off" value="${safeValue}">
+        <input id="applicant_${id}" type="${type}" autocomplete="off" value="${safeValue}" ${required ? "required" : ""}>
       </div>
     `;
   }
@@ -5106,6 +5112,25 @@ else if (
 
         </p>
 
+        <div class="codeudor-family-notice">
+          <strong>Importante:</strong>
+          El codeudor debe ser tu padre, madre, hijo(a) o hermano(a), y debe vivir
+          contigo en la misma vivienda. Esta convivencia deberá poder demostrarse
+          durante el proceso.
+        </div>
+
+        <div class="field codeudor-household-confirmation">
+          <label for="codeudorSameHousehold">
+            <input
+              id="codeudorSameHousehold"
+              type="checkbox"
+              ${codeudor.sameHousehold ? "checked" : ""}
+              required
+            >
+            Declaro que el codeudor vive conmigo en la misma vivienda.
+          </label>
+        </div>
+
 
         <div class="field">
 
@@ -5139,22 +5164,6 @@ else if (
               Selecciona una opción
             </option>
 
-            <option value="esposo" ${
-              codeudor.relationship === "esposo"
-                ? "selected"
-                : ""
-            }>
-              Esposo(a)
-            </option>
-
-            <option value="compañero_permanente" ${
-              codeudor.relationship === "compañero_permanente"
-                ? "selected"
-                : ""
-            }>
-              Compañero(a) permanente
-            </option>
-
             <option value="padre" ${
               codeudor.relationship === "padre"
                 ? "selected"
@@ -5185,38 +5194,6 @@ else if (
                 : ""
             }>
               Hijo(a)
-            </option>
-
-            <option value="abuelo" ${
-              codeudor.relationship === "abuelo"
-                ? "selected"
-                : ""
-            }>
-              Abuelo(a)
-            </option>
-
-            <option value="tio" ${
-              codeudor.relationship === "tio"
-                ? "selected"
-                : ""
-            }>
-              Tío(a)
-            </option>
-
-            <option value="sobrino" ${
-              codeudor.relationship === "sobrino"
-                ? "selected"
-                : ""
-            }>
-              Sobrino(a)
-            </option>
-
-            <option value="nieto" ${
-              codeudor.relationship === "nieto"
-                ? "selected"
-                : ""
-            }>
-              Nieto(a)
             </option>
 
           </select>
@@ -5515,6 +5492,11 @@ else if (
         "codeudorEmployment"
       )?.value || "";
 
+    const sameHousehold =
+      document.getElementById(
+        "codeudorSameHousehold"
+      )?.checked === true;
+
 
     if (!name) {
 
@@ -5535,6 +5517,21 @@ else if (
 
       return false;
 
+    }
+
+    if (!["padre", "madre", "hermano", "hijo"].includes(relationship)) {
+      showValidation(
+        "El codeudor debe ser tu padre, madre, hijo(a) o hermano(a)."
+      );
+      return false;
+    }
+
+    if (!sameHousehold) {
+      showValidation(
+        "Debes confirmar que el codeudor vive contigo en la misma vivienda."
+      );
+      document.getElementById("codeudorSameHousehold")?.focus();
+      return false;
     }
 
 
@@ -5622,7 +5619,9 @@ else if (
 
       employment,
 
-      relationship
+      relationship,
+
+      sameHousehold
 
     };
 
@@ -5687,6 +5686,7 @@ async function saveCodeudorSandbox() {
     correo: codeudor.email,
     actividad_ocupacion: codeudor.employment,
     parentesco: codeudor.relationship,
+    convive_mismo_hogar: codeudor.sameHousehold,
     updated_at: fecha
   };
 
@@ -6499,7 +6499,9 @@ if (
 
       employment: "",
 
-      relationship: ""
+      relationship: "",
+
+      sameHousehold: false
 
     };
 
