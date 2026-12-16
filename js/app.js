@@ -5201,6 +5201,14 @@ else if (
               Hijo(a)
             </option>
 
+            <option value="conyuge" ${
+  codeudor.relationship === "conyuge"
+    ? "selected"
+    : ""
+}>
+  y/o Cónyuge
+</option>
+
           </select>
 
         </div>
