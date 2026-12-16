@@ -4590,7 +4590,12 @@ else if (
     "telefonoReferenciaPersonal",
     "referenciaComercial",
     "nitReferenciaComercial",
-    "telefonoReferenciaComercial"
+    "telefonoReferenciaComercial",
+    "referenciaPersonal",
+"telefonoReferenciaPersonal",
+"referenciaComercial",
+"nitReferenciaComercial",
+"telefonoReferenciaComercial",
   ]);
 
   function isApplicantFieldRequired(id) {
