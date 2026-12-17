@@ -194,7 +194,174 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
 
+
   initializeSandboxSession();
+
+  /* =======================================================
+     BORRADOR AUTOMÁTICO DEL FORMULARIO
+     Se conserva en este navegador durante 24 horas.
+     Nunca se guarda el código OTP.
+  ======================================================= */
+
+  const DRAFT_STORAGE_KEY = "arrankar_credit_application_draft_v1";
+  const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+  function captureVisibleDraftState() {
+    if (flow === "welcome") {
+      const emailInput = document.getElementById("participantEmail");
+      if (emailInput?.value.trim()) {
+        participantEmail = emailInput.value.trim();
+        applicantData.correo = participantEmail;
+      }
+    }
+
+    if (flow === "simulation") {
+      const yearInput = document.getElementById("vehicleYear");
+      if (yearInput) simulation.vehicleYear = yearInput.value;
+    }
+
+    if (flow === "qualification") {
+      const question = QUESTIONS[qualificationStep];
+      const input = document.getElementById("qualificationInput");
+      if (question && input && input.dataset.questionId === question.id) {
+        if (question.id === "activity_months") {
+          const selected = ACTIVITY_OPTIONS.find(option => option.value === input.value);
+          if (selected) {
+            answers.activity_months_range = selected.value;
+            answers.activity_months_label = selected.label;
+            answers.activity_months = selected.months;
+          }
+        } else if (question.type === "currency") {
+          answers[question.id] = parseCOP(input.value);
+        } else if (question.type !== "choice") {
+          answers[question.id] = input.value.trim();
+        }
+      }
+    }
+
+    if (flow === "applicant-data") captureApplicantData();
+
+    if (flow === "codeudor") {
+      const read = id => document.getElementById(id)?.value ?? "";
+      codeudor = {
+        name: read("codeudorName").trim(),
+        relationship: read("codeudorRelationship"),
+        documentType: read("codeudorDocumentType"),
+        documentNumber: read("codeudorDocumentNumber").trim(),
+        phone: read("codeudorPhone").trim(),
+        email: read("codeudorEmail").trim(),
+        employment: read("codeudorEmployment"),
+        sameHousehold: document.getElementById("codeudorSameHousehold")?.checked === true
+      };
+    }
+  }
+
+  function persistDraft() {
+    if (!privacyAccepted) return;
+    try {
+      captureVisibleDraftState();
+      const draft = {
+        savedAt: Date.now(),
+        flow,
+        simulationStep,
+        qualificationStep,
+        simulation,
+        answers,
+        applicantData,
+        participantEmail,
+        participantId,
+        sessionId,
+        qualificationResult,
+        familyIncomeFlowRequested,
+        privacyAccepted,
+        privacyAcceptedAt,
+        codeudor
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch (error) {
+      console.warn("No fue posible guardar el avance del formulario en este dispositivo:", error);
+    }
+  }
+
+  function clearSavedDraft() {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch (error) {
+      console.warn("No fue posible eliminar el borrador local:", error);
+    }
+  }
+
+  function restoreSavedDraft() {
+    let draft;
+    try {
+      const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!rawDraft) return false;
+      draft = JSON.parse(rawDraft);
+    } catch (error) {
+      clearSavedDraft();
+      return false;
+    }
+
+    if (!draft || !draft.savedAt || Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS) {
+      clearSavedDraft();
+      return false;
+    }
+
+    const resumableFlows = [
+      "simulation", "simulation-result", "qualification",
+      "applicant-data", "email-verification", "final-result", "codeudor"
+    ];
+    if (!resumableFlows.includes(draft.flow)) {
+      clearSavedDraft();
+      return false;
+    }
+
+    const resume = window.confirm(
+      "Encontramos una solicitud que dejaste pendiente en este dispositivo. ¿Quieres continuar donde quedaste?\\n\\nPor seguridad, hazlo solo si estás usando tu propio celular o un dispositivo de confianza. El borrador se conserva durante 24 horas."
+    );
+    if (!resume) {
+      clearSavedDraft();
+      return false;
+    }
+
+    try {
+      flow = draft.flow === "email-verification" ? "applicant-data" : draft.flow;
+      simulationStep = Number(draft.simulationStep) || 0;
+      qualificationStep = Number(draft.qualificationStep) || 0;
+      simulation = { ...simulation, ...(draft.simulation || {}) };
+      answers = draft.answers && typeof draft.answers === "object" ? draft.answers : {};
+      applicantData = { ...applicantData, ...(draft.applicantData || {}) };
+      participantEmail = draft.participantEmail || applicantData.correo || "";
+      participantId = draft.participantId || participantId;
+      sessionId = draft.sessionId || sessionId;
+      qualificationResult = draft.qualificationResult || null;
+      familyIncomeFlowRequested = draft.familyIncomeFlowRequested === true;
+      privacyAccepted = draft.privacyAccepted === true;
+      privacyAcceptedAt = draft.privacyAcceptedAt || "";
+      codeudor = { ...codeudor, ...(draft.codeudor || {}) };
+      emailVerifiedFor = "";
+      emailOtpBusy = false;
+
+      switch (flow) {
+        case "simulation": renderSimulation(); break;
+        case "simulation-result": renderSimulationResult(); break;
+        case "qualification": renderQualification(); break;
+        case "applicant-data": renderApplicantData(); break;
+        case "final-result": renderFinalResult(); break;
+        case "codeudor": renderCodeudor(); break;
+        default:
+          renderWelcome();
+          return false;
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return true;
+    } catch (error) {
+      console.error("No fue posible recuperar el borrador:", error);
+      clearSavedDraft();
+      return false;
+    }
+  }
+
 
 
   /* =======================================================
@@ -1687,6 +1854,8 @@ function showShareApplicationModal({
 
 function updateButtons() {
 
+  persistDraft();
+
   /*
     Por defecto:
     - volver visible excepto bienvenida
@@ -2950,6 +3119,8 @@ function bindCurrencyInput(inputId) {
               button.dataset.value
             );
 
+            persistDraft();
+
           }
         );
 
@@ -3798,6 +3969,7 @@ El valor indicado no incluye seguros.
 
             <select
               id="qualificationInput"
+              data-question-id="${question.id}"
               autocomplete="off"
             >
 
@@ -3890,6 +4062,7 @@ ${
 
         <input
           id="qualificationInput"
+          data-question-id="${question.id}"
           type="text"
           inputmode="numeric"
           autocomplete="off"
@@ -3902,6 +4075,7 @@ ${
     : `
       <input
         id="qualificationInput"
+        data-question-id="${question.id}"
         type="text"
         inputmode="numeric"
         autocomplete="off"
@@ -6450,6 +6624,8 @@ if (
 
   function resetFlow() {
 
+    clearSavedDraft();
+
     flow =
       "welcome";
 
@@ -6490,6 +6666,8 @@ if (
       "";
     emailVerifiedFor = "";
     emailOtpBusy = false;
+    privacyAccepted = false;
+    privacyAcceptedAt = "";
 
 
     qualificationResult =
@@ -6571,6 +6749,15 @@ if (
     "click",
     back
   );
+
+  // Guarda cada cambio de los campos sin esperar a que el usuario avance.
+  document.addEventListener("input", event => {
+    if (screen.contains(event.target)) persistDraft();
+  });
+
+  document.addEventListener("change", event => {
+    if (screen.contains(event.target)) persistDraft();
+  });
 
 
   /* =======================================================
@@ -6729,6 +6916,8 @@ function closePrivacyPolicy() {
 
   function renderSignedThankYou(status) {
 
+    clearSavedDraft();
+
     flow =
       "signed-thank-you";
 
@@ -6883,7 +7072,8 @@ function closePrivacyPolicy() {
   ======================================================= */
 
   if (!handleZapSignReturn()) {
-    renderWelcome();
+    const restored = restoreSavedDraft();
+    if (!restored) renderWelcome();
   }
 
 });
