@@ -317,7 +317,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const resume = window.confirm(
-      "Encontramos una solicitud que dejaste pendiente en este dispositivo. ¿Quieres continuar donde quedaste?\\n\\nPor seguridad, hazlo solo si estás usando tu propio celular o un dispositivo de confianza. El borrador se conserva durante 24 horas."
+      "Encontramos una solicitud que dejaste pendiente en este dispositivo. ¿Quieres continuar donde quedaste? Por seguridad, hazlo solo si estás usando tu propio celular o un dispositivo de confianza. El borrador se conserva durante 24 horas."
     );
     if (!resume) {
       clearSavedDraft();
