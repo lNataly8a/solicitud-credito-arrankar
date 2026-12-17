@@ -5293,7 +5293,7 @@ else if (
 
         <div class="codeudor-family-notice">
           <strong>Importante:</strong>
-          El codeudor debe ser tu padre, madre, hijo(a) o hermano(a), y debe vivir
+          El codeudor debe ser tu padre, madre, hijo(a), hermano(a) y/o cónyuge, y debe vivir
           contigo en la misma vivienda. Esta convivencia deberá poder demostrarse
           durante el proceso.
         </div>
@@ -5380,7 +5380,7 @@ else if (
     ? "selected"
     : ""
 }>
-  y/o Cónyuge
+  Cónyuge
 </option>
 
           </select>
